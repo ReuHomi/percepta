@@ -1,0 +1,28 @@
+{
+  "format": "sai-project",
+  "version": 1,
+  "input": "@example",
+  "seed": 1,
+  "regions": {
+    "colors": 8,
+    "min_area": 0.01
+  },
+  "flow": {
+    "method": "boundary",
+    "rotate90": true,
+    "flipped_regions": [],
+    "reverse": false
+  },
+  "lines": {
+    "width_ratio": 0.014,
+    "seglen_ratio": 4.4,
+    "gap_px": 1.0
+  },
+  "color": {
+    "degree": 180.0
+  },
+  "output": {
+    "long_side": 1024,
+    "symmetric": false
+  }
+}

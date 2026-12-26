@@ -1,0 +1,9 @@
+[package]
+name = "sai-cli"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+clap = { version = "=4.6.10", features = ["derive"] }
+sai-core.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "sai-core"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tiny-skia = { version = "=0.12.0", default-features = false, features = ["std", "simd"] }

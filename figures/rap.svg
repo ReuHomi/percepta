@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="238" viewBox="0 0 960 238" role="img" aria-labelledby="title desc">
+  <title id="title">비대칭 색 순서와 조각별 대칭 비교</title>
+  <desc id="desc">네 가지 색이 차지하는 길이를 유지한 채 검정과 흰색을 조각의 양 끝으로 나눈다.</desc>
+  <rect width="960" height="238" rx="14" fill="#181d29"/>
+  <g font-family="sans-serif" font-size="17" fill="#edf1fd">
+    <text x="28" y="81">비대칭</text><text x="28" y="169">대칭 비교</text>
+    <g text-anchor="middle" font-size="15" fill="#c8d1e5">
+      <text x="211" y="32">B · 10 px</text><text x="403" y="32">DG · 20 px</text><text x="595" y="32">W · 10 px</text><text x="787" y="32">LG · 20 px</text>
+    </g>
+    <path fill="#000" d="M147 48h128v54H147z M147 136h64v54H147z M467 136h64v54H467z"/>
+    <path fill="#1e3ca0" d="M275 48h256v54H275z M211 136h256v54H211z"/>
+    <path fill="#fff" d="M531 48h128v54H531z M531 136h64v54H531z M851 136h64v54H851z"/>
+    <path fill="#9dc800" d="M659 48h256v54H659z M595 136h256v54H595z"/>
+    <g font-family="monospace" font-size="15" text-anchor="middle">
+      <text x="211" y="81">#000000</text><text x="403" y="81">#1E3CA0</text><text x="595" y="81" fill="#151924">#FFFFFF</text><text x="787" y="81" fill="#151924">#9DC800</text>
+      <text x="339" y="218">5 : 20 : 5</text><text x="723" y="218">5 : 20 : 5</text>
+    </g>
+  </g>
+</svg>

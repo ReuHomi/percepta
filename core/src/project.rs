@@ -1,0 +1,172 @@
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Project {
+    pub format: String,
+    pub version: u32,
+    pub input: PathBuf,
+    pub seed: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mask: Option<PathBuf>,
+    pub regions: Regions,
+    pub flow: Flow,
+    pub lines: Lines,
+    pub color: Color,
+    pub output: Output,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Regions {
+    pub colors: usize,
+    pub min_area: f32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Flow {
+    pub method: String,
+    pub rotate90: bool,
+    pub flipped_regions: Vec<usize>,
+    #[serde(default)]
+    pub reverse: bool,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Lines {
+    pub width_ratio: f32,
+    pub seglen_ratio: f32,
+    pub gap_px: f32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Color {
+    pub degree: f32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Output {
+    pub long_side: u32,
+    #[serde(default)]
+    pub symmetric: bool,
+}
+
+impl Default for Project {
+    fn default() -> Self {
+        Self {
+            format: "sai-project".into(),
+            version: 1,
+            input: "@example".into(),
+            seed: 1,
+            mask: None,
+            regions: Regions {
+                colors: 8,
+                min_area: 0.01,
+            },
+            flow: Flow {
+                method: "boundary".into(),
+                rotate90: true,
+                flipped_regions: vec![],
+                reverse: false,
+            },
+            lines: Lines {
+                width_ratio: 0.014,
+                seglen_ratio: 4.4,
+                gap_px: 1.,
+            },
+            color: Color { degree: 180. },
+            output: Output {
+                long_side: 4096,
+                symmetric: false,
+            },
+        }
+    }
+}
+
+// 저장 도중 앱을 닫거나 디스크가 가득 차도 기존 파일을 훼손하지 않는다.
+pub(crate) fn write_complete(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let tmp = path.with_extension(format!("{}.sai-tmp", std::process::id()));
+    let mut file = fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
+    let write = file.write_all(bytes).and_then(|_| file.sync_all());
+    drop(file);
+    if let Err(e) = write.and_then(|_| fs::rename(&tmp, path)) {
+        let _ = fs::remove_file(tmp);
+        return Err(format!("저장하지 못했습니다: {e}"));
+    }
+    Ok(())
+}
+
+impl Project {
+    pub fn protect_input(&self, path: &Path) -> Result<(), String> {
+        if let Ok(dest) = path.canonicalize()
+            && std::iter::once(&self.input)
+                .chain(&self.mask)
+                .any(|p| p.canonicalize().is_ok_and(|x| x == dest))
+        {
+            return Err("원본과 마스크를 보호하려면 다른 경로를 선택하세요.".into());
+        }
+        Ok(())
+    }
+    pub fn validate(&self) -> Result<(), String> {
+        if self.format != "sai-project" || self.version != 1 {
+            return Err("지원하지 않는 프로젝트 형식입니다.".into());
+        }
+        if self.input.as_os_str().is_empty()
+            || !matches!(self.flow.method.as_str(), "boundary" | "skeleton")
+            || !(3..=24).contains(&self.regions.colors)
+            || !(0.002..=0.1).contains(&self.regions.min_area)
+            || !(0.006..=0.04).contains(&self.lines.width_ratio)
+            || !(3.0..=8.).contains(&self.lines.seglen_ratio)
+            || !(1.0..=2.).contains(&self.lines.gap_px)
+            || !(90.0..=270.).contains(&self.color.degree)
+            || !(1..=8192).contains(&self.output.long_side)
+        {
+            return Err("프로젝트의 입력, 흐름 또는 설정 범위를 확인하세요.".into());
+        }
+        Ok(())
+    }
+    pub fn open(path: &Path) -> Result<Self, String> {
+        let mut p = if path
+            .extension()
+            .is_some_and(|s| s.eq_ignore_ascii_case("json"))
+        {
+            let data = fs::read(path).map_err(|e| e.to_string())?;
+            let mut p: Self = serde_json::from_slice(&data)
+                .map_err(|e| format!("프로젝트를 읽을 수 없습니다: {e}"))?;
+            p.validate()?;
+            let base = path.parent().unwrap_or(Path::new("."));
+            if p.input != Path::new("@example") {
+                p.input = base.join(p.input);
+            }
+            p.mask = p.mask.map(|x| base.join(x));
+            p
+        } else {
+            Self {
+                input: path.into(),
+                ..Self::default()
+            }
+        };
+        if p.input != Path::new("@example") {
+            p.input = std::path::absolute(&p.input).map_err(|e| e.to_string())?;
+        }
+        if let Some(mask) = &p.mask {
+            p.mask = Some(std::path::absolute(mask).map_err(|e| e.to_string())?);
+        }
+        Ok(p)
+    }
+    pub fn save(&self, path: &Path) -> Result<(), String> {
+        self.validate()?;
+        self.protect_input(path)?;
+        let mut p = self.clone();
+        let base = std::path::absolute(path).map_err(|e| e.to_string())?;
+        if let Some(dir) = base.parent() {
+            for item in std::iter::once(&mut p.input).chain(&mut p.mask) {
+                if let Ok(rel) = item.strip_prefix(dir) {
+                    *item = rel.to_owned()
+                }
+            }
+        }
+        write_complete(
+            path,
+            &serde_json::to_vec_pretty(&p).map_err(|e| e.to_string())?,
+        )
+    }
+}
