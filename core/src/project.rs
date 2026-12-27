@@ -48,10 +48,12 @@ pub struct Output {
     pub symmetric: bool,
 }
 
+const FORMAT: &str = "percepta-project";
+
 impl Default for Project {
     fn default() -> Self {
         Self {
-            format: "sai-project".into(),
+            format: FORMAT.into(),
             version: 1,
             input: "@example".into(),
             seed: 1,
@@ -83,7 +85,7 @@ impl Default for Project {
 // 저장 도중 앱을 닫거나 디스크가 가득 차도 기존 파일을 훼손하지 않는다.
 pub(crate) fn write_complete(path: &Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
-    let tmp = path.with_extension(format!("{}.sai-tmp", std::process::id()));
+    let tmp = path.with_extension(format!("{}.percepta-tmp", std::process::id()));
     let mut file = fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
     let write = file.write_all(bytes).and_then(|_| file.sync_all());
     drop(file);
@@ -106,7 +108,7 @@ impl Project {
         Ok(())
     }
     pub fn validate(&self) -> Result<(), String> {
-        if self.format != "sai-project" || self.version != 1 {
+        if self.format != FORMAT || self.version != 1 {
             return Err("지원하지 않는 프로젝트 형식입니다.".into());
         }
         if self.input.as_os_str().is_empty()
@@ -131,6 +133,10 @@ impl Project {
             let data = fs::read(path).map_err(|e| e.to_string())?;
             let mut p: Self = serde_json::from_slice(&data)
                 .map_err(|e| format!("프로젝트를 읽을 수 없습니다: {e}"))?;
+            // Version 1 predates the rename. Upgrade in memory only until the user saves.
+            if p.format == "sai-project" && p.version == 1 {
+                p.format = FORMAT.into();
+            }
             p.validate()?;
             let base = path.parent().unwrap_or(Path::new("."));
             if p.input != Path::new("@example") {

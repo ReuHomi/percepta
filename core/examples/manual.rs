@@ -1,4 +1,4 @@
-use sai_core::{Project, manual};
+use percepta_core::{Project, manual};
 use std::sync::atomic::AtomicBool;
 fn main() -> Result<(), String> {
     let mut p = Project::default();

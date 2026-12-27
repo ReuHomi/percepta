@@ -4,7 +4,7 @@ use egui::{
     Align, Align2, Button, Color32, Context, FontId, Frame, Layout, Panel, RichText, Stroke,
     TextureHandle, Ui, vec2,
 };
-use sai_core::{Project, ResultImage, export_png, generate};
+use percepta_core::{Project, ResultImage, export_png, generate};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -247,7 +247,7 @@ impl Studio {
             ui.scope_builder(egui::UiBuilder::new().max_rect(rect),|ui|{
                 Frame::NONE.fill(BAR).inner_margin(32).corner_radius(18).show(ui,|ui|{
                     ui.set_min_width(size.x-64.);
-                    ui.horizontal(|ui|{logo(ui,36.);ui.label(RichText::new("물결").size(23.).strong());});
+                    ui.horizontal(|ui|{logo(ui,36.);ui.label(RichText::new("Percepta").size(23.).strong());});
                     ui.add_space(11.);
                     ui.label(RichText::new("보기 전에 잠깐 확인하세요").size(22.).strong());
                     ui.colored_label(WARN,"이 무늬는 어지러움을 유발할 수 있습니다.");
@@ -274,7 +274,7 @@ impl Studio {
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     logo(ui, 34.);
-                    ui.label(RichText::new("물결").size(22.).strong());
+                    ui.label(RichText::new("Percepta").size(22.).strong());
                     ui.add_space(12.);
                     if ui
                         .button("이미지 · 프로젝트 열기")
@@ -303,7 +303,7 @@ impl Studio {
                                 .set_file_name(if self.project.output.symmetric {
                                     "비교.png"
                                 } else {
-                                    "물결.png"
+                                    "Percepta.png"
                                 })
                                 .save_file()
                         {
@@ -683,7 +683,7 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "물결 · 착시 이미지 만들기",
+        "Percepta · 착시 이미지 만들기",
         native,
         Box::new(|cc| Ok(Box::new(Studio::new(&cc.egui_ctx)))),
     )

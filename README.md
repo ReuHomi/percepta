@@ -1,8 +1,8 @@
-# Mulgyeol
+# Percepta
 
 **English** · [한국어](README.ko.md)
 
-**Can you draw the direction of motion in a still image?** Mulgyeol is a Rust research project that turns photos and posters into ribbons of repeating color. Every image below is static. Nothing on this page animates the pixels.
+**Can you draw the direction of motion in a still image?** Percepta is a Rust research project that turns photos and posters into ribbons of repeating color. Every image below is static. Nothing on this page animates the pixels.
 
 [Quick start](#quick-start) · [User guide](GUIDE.md) · [How it works](#how-it-works) · [Research notes](RESEARCH.md) · [Original paper](https://doi.org/10.1145/1360612.1360661)
 
@@ -28,9 +28,9 @@ Both outputs come from [the same project](poster.json). The regions, paths, pale
 Use Rust 1.95 or later and Cargo. The tested build uses the Windows MSVC toolchain and Windows SDK.
 
 ```sh
-git clone https://github.com/ReuHomi/mulgyeol.git
-cd mulgyeol
-cargo run --release --locked -p sai
+git clone https://github.com/ReuHomi/percepta.git
+cd percepta
+cargo run --release --locked -p percepta
 ```
 
 The desktop interface is currently in Korean. Drop an image onto the window, choose a flow along boundaries, across boundaries, or along the long axis of each region, then click a region to reverse it. Press `F11` for an image-only view. The [user guide](GUIDE.md) explains the controls and mask format.
@@ -39,21 +39,21 @@ For a language-independent starting point, run these commands from the repositor
 
 ```sh
 # Render the built-in poster and its symmetric comparison.
-cargo run --release --locked -p sai-cli -- poster.json -o result.png
-cargo run --release --locked -p sai-cli -- poster.json --symmetric -o control.png
+cargo run --release --locked -p percepta-cli -- poster.json -o result.png
+cargo run --release --locked -p percepta-cli -- poster.json --symmetric -o control.png
 
 # Supply your own photo and save the settings.
-cargo run --release --locked -p sai-cli -- photo.jpg --flow along --size 4096 --save-project project.json -o art.png
+cargo run --release --locked -p percepta-cli -- photo.jpg --flow along --size 4096 --save-project project.json -o art.png
 
 # Rebuild all 11 PNGs in the documentation, including the experimental figures.
-cargo run --release --locked -p sai-core --example gallery -- target/gallery
+cargo run --release --locked -p percepta-core --example gallery -- target/gallery
 ```
 
 Input: PNG or JPEG, 256–4096 pixels on each side. Output: sRGB PNG, up to 8192 pixels on the longer side. Processing is local. Project JSON files store **paths** to source images and masks, so check them before sharing.
 
 ## How it works
 
-Mulgyeol is an independent implementation of the **Type IIa streamline method** described by Ming-Te Chi, Tong-Yee Lee, Yingge Qu, and Tien-Tsin Wong in [*Self-Animating Images: Illusory Motion Using Repeated Asymmetric Patterns*](https://doi.org/10.1145/1360612.1360661), *ACM Transactions on Graphics* 27(3), 2008. It is not the authors’ original code. Section and equation numbers below refer to their paper.
+Percepta is an independent implementation of the **Type IIa streamline method** described by Ming-Te Chi, Tong-Yee Lee, Yingge Qu, and Tien-Tsin Wong in [*Self-Animating Images: Illusory Motion Using Repeated Asymmetric Patterns*](https://doi.org/10.1145/1360612.1360661), *ACM Transactions on Graphics* 27(3), 2008. It is not the authors’ original code. Section and equation numbers below refer to their paper.
 
 ### 1. Keep the color order consistent along a curve · §4.1, Eq. (1)
 
@@ -79,7 +79,7 @@ $$
 E_{\mathrm{fragment}}=\sum_{x\in X}\sum_{y\in N(x)}\bigl(L(x)-L(y)\bigr)^2
 $$
 
-Mulgyeol approximates this objective with **samples along the curves**. It starts with the longest line, then favors lines with the most contact with completed ones. It tries both starting polarities and six candidate fragment lengths from $0.40S$ to $0.65S$ in steps of $0.05S$. If the total sampled energy drops below the initial score, it restores the initial layout. See the [optimizer and regression tests](core/src/fragments.rs).
+Percepta approximates this objective with **samples along the curves**. It starts with the longest line, then favors lines with the most contact with completed ones. It tries both starting polarities and six candidate fragment lengths from $0.40S$ to $0.65S$ in steps of $0.05S$. If the total sampled energy drops below the initial score, it restores the initial layout. See the [optimizer and regression tests](core/src/fragments.rs).
 
 ### 3. Contrast the flow of adjacent regions · §6, Eqs. (3)–(4)
 
@@ -95,7 +95,7 @@ Longer shared boundaries have more influence. Reversing every sign leaves the sc
 
 ## Differences from the paper
 
-| Stage | Paper | Mulgyeol |
+| Stage | Paper | Percepta |
 |---|---|---|
 | Segmentation | No specific segmentation method required | Bilateral filtering in Lab, seeded k-means++, and connected-region merging, or a user mask |
 | Boundary flow | [Gradient Vector Flow](https://doi.org/10.1109/CVPR.1997.609299) per region | Gradient of a smoothed Euclidean distance map, rotated 90° clockwise in screen coordinates for tangential flow |

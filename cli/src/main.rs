@@ -1,9 +1,9 @@
 use clap::Parser;
-use sai_core::{Project, export_png, generate, manual, rap};
+use percepta_core::{Project, export_png, generate, manual, rap};
 use std::{path::PathBuf, sync::atomic::AtomicBool, time::Instant};
 
 #[derive(Parser)]
-#[command(about = "물결 · 움직이는 듯한 정지 이미지 만들기", version)]
+#[command(about = "Percepta · 움직이는 듯한 정지 이미지 만들기", version)]
 struct Args {
     /// PNG, JPEG 또는 프로젝트 JSON (생략하면 내장 포스터)
     input: Option<PathBuf>,

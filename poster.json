@@ -1,5 +1,5 @@
 {
-  "format": "sai-project",
+  "format": "percepta-project",
   "version": 1,
   "input": "@example",
   "seed": 1,

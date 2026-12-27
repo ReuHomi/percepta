@@ -1,4 +1,4 @@
 /target
 /result.png
 /project.json
-*.sai-tmp
+*.percepta-tmp

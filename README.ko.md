@@ -1,8 +1,8 @@
-# 물결 · Mulgyeol
+# Percepta · 퍼셉타
 
 [English](README.md) · **한국어**
 
-**정지된 그림에 움직임의 방향을 그릴 수 있을까?** 물결은 사진이나 포스터를 색이 반복되는 곡선으로 바꾸는 Rust 연구 프로젝트입니다. 아래 그림은 모두 한 프레임의 PNG입니다. 동영상도, 재생 코드도 없습니다.
+**정지된 그림에 움직임의 방향을 그릴 수 있을까?** 퍼셉타는 사진이나 포스터를 색이 반복되는 곡선으로 바꾸는 Rust 연구 프로젝트입니다. 아래 그림은 모두 한 프레임의 PNG입니다. 동영상도, 재생 코드도 없습니다.
 
 [실행 방법](#바로-실행하기) · [사용 안내(영문)](GUIDE.md) · [수식과 구현](#그림을-만드는-세-가지-규칙) · [연구 노트(영문)](RESEARCH.md) · [원 논문](https://doi.org/10.1145/1360612.1360661)
 
@@ -28,9 +28,9 @@
 Rust 1.95 이상과 Cargo가 필요합니다. Windows의 MSVC 도구 모음과 Windows SDK가 설치된 환경에서 빌드했습니다. 아래 명령은 저장소 루트 기준입니다.
 
 ```sh
-git clone https://github.com/ReuHomi/mulgyeol.git
-cd mulgyeol
-cargo run --release --locked -p sai
+git clone https://github.com/ReuHomi/percepta.git
+cd percepta
+cargo run --release --locked -p percepta
 ```
 
 한국어 데스크톱 앱에서 그림을 열거나 끌어 놓으세요. **경계를 따라 / 경계를 가로질러 / 모양의 긴 축을 따라** 중 하나를 선택하고, 영역을 클릭해 방향을 바꿉니다. `F11`은 그림 전용 보기입니다. [자세한 조작법과 마스크 규칙](GUIDE.md)
@@ -39,21 +39,21 @@ cargo run --release --locked -p sai
 
 ```sh
 # 내장 포스터와 대칭 비교군
-cargo run --release --locked -p sai-cli -- poster.json -o result.png
-cargo run --release --locked -p sai-cli -- poster.json --symmetric -o control.png
+cargo run --release --locked -p percepta-cli -- poster.json -o result.png
+cargo run --release --locked -p percepta-cli -- poster.json --symmetric -o control.png
 
 # 사용자 입력과 프로젝트 저장
-cargo run --release --locked -p sai-cli -- photo.jpg --flow along --size 4096 --save-project project.json -o art.png
+cargo run --release --locked -p percepta-cli -- photo.jpg --flow along --size 4096 --save-project project.json -o art.png
 
 # 문서의 PNG 11장을 별도 폴더에 다시 생성
-cargo run --release --locked -p sai-core --example gallery -- target/gallery
+cargo run --release --locked -p percepta-core --example gallery -- target/gallery
 ```
 
 입력은 양 변 각각 256~4096픽셀인 PNG·JPEG, 출력은 긴 변 최대 8192픽셀인 sRGB PNG입니다. 계산은 로컬에서 수행합니다. 프로젝트 JSON에는 원본과 마스크의 **경로**가 저장되므로 공개 전 확인하세요.
 
 ## 그림을 만드는 세 가지 규칙
 
-기반 논문은 Ming-Te Chi, Tong-Yee Lee, Yingge Qu, Tien-Tsin Wong의 **[Self-Animating Images: Illusory Motion Using Repeated Asymmetric Patterns](https://doi.org/10.1145/1360612.1360661)**, *ACM Transactions on Graphics*, 27(3), 2008입니다. 물결은 저자들의 공식 코드가 아니라 **TYPE IIa 유선 기법을 독립적으로 구현한 프로젝트**입니다. 아래 식 번호는 원 논문을 따릅니다.
+기반 논문은 Ming-Te Chi, Tong-Yee Lee, Yingge Qu, Tien-Tsin Wong의 **[Self-Animating Images: Illusory Motion Using Repeated Asymmetric Patterns](https://doi.org/10.1145/1360612.1360661)**, *ACM Transactions on Graphics*, 27(3), 2008입니다. 퍼셉타는 저자들의 공식 코드가 아니라 **TYPE IIa 유선 기법을 독립적으로 구현한 프로젝트**입니다. 아래 식 번호는 원 논문을 따릅니다.
 
 ### 1. 곡선을 따라 색의 순서를 유지한다 — §4.1, 식 (1)
 
@@ -79,7 +79,7 @@ $$
 E_{\mathrm{fragment}}=\sum_{x\in X}\sum_{y\in N(x)}\bigl(L(x)-L(y)\bigr)^2
 $$
 
-물결은 실제 조각 전체 대신 **유선 위 표본**을 비교합니다. 가장 긴 선에서 시작해 완료된 선과 접촉이 긴 순으로 진행합니다. 밝게 시작하는 경우와 어둡게 시작하는 경우를 모두 시험하고, 각 길이는 $0.40S$부터 $0.65S$까지 $0.05S$ 간격으로 탐색합니다. 전체 표본 에너지가 초기 배치보다 작아지면 초기값으로 되돌립니다. [구현과 회귀 시험](core/src/fragments.rs)
+퍼셉타는 실제 조각 전체 대신 **유선 위 표본**을 비교합니다. 가장 긴 선에서 시작해 완료된 선과 접촉이 긴 순으로 진행합니다. 밝게 시작하는 경우와 어둡게 시작하는 경우를 모두 시험하고, 각 길이는 $0.40S$부터 $0.65S$까지 $0.05S$ 간격으로 탐색합니다. 전체 표본 에너지가 초기 배치보다 작아지면 초기값으로 되돌립니다. [구현과 회귀 시험](core/src/fragments.rs)
 
 ### 3. 경계를 공유하는 영역의 흐름을 대비시킨다 — §6, 식 (3)·(4)
 
@@ -95,7 +95,7 @@ $$
 
 ## 논문과 다른 부분
 
-| 단계 | 논문 | 물결 |
+| 단계 | 논문 | 퍼셉타 |
 |---|---|---|
 | 영역 분할 | 특정 분할 알고리즘을 지정하지 않음 | Lab 양방향 필터, 고정 시드 k-means++, 연결 영역 병합 또는 사용자 마스크 |
 | 경계 흐름 | 영역별 [Gradient Vector Flow](https://doi.org/10.1109/CVPR.1997.609299) | 평활화한 유클리드 거리장의 기울기. 평행 모드는 화면 기준 시계 방향으로 90° 회전 |

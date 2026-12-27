@@ -1,6 +1,6 @@
 //! 공개 문서의 그림을 다시 만든다. 실험 도판은 연구 아이디어를 위한 독립 구현이다.
 use image::{Rgb, RgbImage, imageops};
-use sai_core::{Project, export_png, generate, manual};
+use percepta_core::{Project, export_png, generate, manual};
 use std::{path::PathBuf, sync::atomic::AtomicBool};
 
 // 수평 줄눈은 행의 위상과 관계없이 같은 y 좌표에 놓인다.

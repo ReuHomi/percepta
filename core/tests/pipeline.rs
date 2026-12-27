@@ -1,12 +1,12 @@
 use image::{Rgb, RgbImage};
-use sai_core::{Project, export_png, generate};
+use percepta_core::{Project, export_png, generate};
 use std::{fs, path::PathBuf, sync::atomic::AtomicBool};
 
 fn dir(name: &str) -> PathBuf {
     let base = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
     fs::create_dir_all(&base).unwrap();
     let d = base.join(format!(
-        "sai-{}-{name}-{}",
+        "percepta-{}-{name}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -15,6 +15,27 @@ fn dir(name: &str) -> PathBuf {
     ));
     fs::create_dir(&d).unwrap();
     d
+}
+
+#[test]
+fn legacy_project_is_upgraded_only_on_save() {
+    let d = dir("legacy");
+    let file = d.join("legacy.json");
+    let mut settings: serde_json::Value =
+        serde_json::from_str(include_str!("../../poster.json")).unwrap();
+    settings["format"] = "sai-project".into();
+    settings["seed"] = 174.into();
+    let bytes = serde_json::to_vec(&settings).unwrap();
+    fs::write(&file, &bytes).unwrap();
+    let project = Project::open(&file).unwrap();
+    assert_eq!(project.seed, 174);
+    assert_eq!(fs::read(&file).unwrap(), bytes);
+    project.save(&file).unwrap();
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    settings["format"] = "percepta-project".into();
+    assert_eq!(saved, settings);
+    assert_eq!(Project::open(&file).unwrap(), project);
+    fs::remove_dir_all(d).unwrap();
 }
 
 #[test]

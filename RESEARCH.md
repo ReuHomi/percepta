@@ -5,13 +5,13 @@
 > [!CAUTION]
 > Some figures use repetitive patterns or may appear to expand. Stop viewing if you feel uncomfortable.
 
-**What would it take to design illusions from scratch rather than transform a photograph?** Mulgyeol currently draws directional patterns from image regions and a flow field. But shifting tiles can make straight lines look tilted, and combining different spatial frequencies can put two pictures into one. Neither technique needs a flow field.
+**What would it take to design illusions from scratch rather than transform a photograph?** Percepta currently draws directional patterns from image regions and a flow field. But shifting tiles can make straight lines look tilted, and combining different spatial frequencies can put two pictures into one. Neither technique needs a flow field.
 
 Sections 1–3 are **runnable figure studies**, not desktop features. The cited papers motivate the designs. The parameter values below are our own; the figures do not reproduce the original stimuli or establish that the published results hold for these images. Section 4 proposes a test of the existing renderer. Section 5 outlines possible extensions.
 
 ```sh
 # From the repository root, regenerate 11 PNGs, including sources and comparisons.
-cargo run --release --locked -p sai-core --example gallery -- target/gallery
+cargo run --release --locked -p percepta-core --example gallery -- target/gallery
 ```
 
 ## 1 · Tilt: the Café Wall illusion
@@ -39,7 +39,7 @@ Wherever $y\bmod(a+m)\ge a$, the renderer draws gray mortar instead of a tile. A
 |:---:|:---:|
 | [![A black ellipse fading into a dotted background](figures/hole.png)](figures/hole.png) | [![A sharply bounded black ellipse on the same background](figures/hard.png)](figures/hard.png) |
 
-[Laeng, Nabil, and Kitaoka (2022)](https://doi.org/10.3389/fnhum.2022.877249) studied static patterns with a central ellipse and regularly spaced dots. For black holes, participants’ ratings of apparent expansion were associated with pupil dilation. Mulgyeol does not measure pupils, and we have not tested whether that relationship holds for these figures.
+[Laeng, Nabil, and Kitaoka (2022)](https://doi.org/10.3389/fnhum.2022.877249) studied static patterns with a central ellipse and regularly spaced dots. For black holes, participants’ ratings of apparent expansion were associated with pupil dilation. Percepta does not measure pupils, and we have not tested whether that relationship holds for these figures.
 
 **Construction.** With coordinates measured from the center, calculate an elliptical radius $r$ and smoothly vary the background multiplier $g$:
 
