@@ -1,96 +1,96 @@
-# 물결 연구 노트 · 정지 이미지로 설계하는 네 가지 지각 효과
+# Research notes · Four perceptual effects in still images
 
-[프로젝트로 돌아가기](README.md) · [도판 생성 코드](core/examples/gallery.rs) · [사용 안내](GUIDE.md)
+[Overview](README.md) · [Korean README](README.ko.md) · [Figure generator](core/examples/gallery.rs) · [User guide](GUIDE.md)
 
 > [!CAUTION]
-> 아래에는 반복 무늬와 팽창하는 것처럼 보일 수 있는 그림이 있습니다. 불편하면 관찰을 중단하세요.
+> Some figures use repetitive patterns or may appear to expand. Stop viewing if you feel uncomfortable.
 
-**사진을 바꾸는 도구에서 그림 자체를 만드는 도구로 가려면 무엇을 추가해야 할까?** 현재 물결은 입력 영역과 흐름을 이용해 방향성 있는 반복 무늬를 그립니다. 하지만 타일의 위치만으로 직선을 기울어 보이게 하거나, 서로 다른 공간 주파수에 두 그림을 담을 수도 있습니다. 이 경우 사진 한 장이나 벡터장을 필수 입력으로 둘 이유가 없습니다.
+**What would it take to design illusions from scratch rather than transform a photograph?** Mulgyeol currently draws directional patterns from image regions and a flow field. But shifting tiles can make straight lines look tilted, and combining different spatial frequencies can put two pictures into one. Neither technique needs a flow field.
 
-아래 1~3은 **실행 가능한 독립 도판**입니다. 논문의 관찰에서 착안해 매개변수를 직접 정한 예시이며, 원 논문 자극을 복제하거나 실험 결과를 재현했다는 뜻은 아닙니다. 4는 기존 기능의 검증 방향, 5는 아직 구현하지 않은 제안입니다.
+Sections 1–3 are **runnable figure studies**, not desktop features. The cited papers motivate the designs. The parameter values below are our own; the figures do not reproduce the original stimuli or establish that the published results hold for these images. Section 4 proposes a test of the existing renderer. Section 5 outlines possible extensions.
 
 ```sh
-# 저장소 루트에서 실행. 원본·비교군을 포함한 PNG 11장 생성
+# From the repository root, regenerate 11 PNGs, including sources and comparisons.
 cargo run --release --locked -p sai-core --example gallery -- target/gallery
 ```
 
-## 1 · 기울기 — 카페 벽
+## 1 · Tilt: the Café Wall illusion
 
-| 홀수 행을 반 칸 이동 | 같은 타일을 정렬 |
+| Alternate rows shifted by half a tile | Same tiles, aligned |
 |:---:|:---:|
-| [![엇갈린 타일 사이 회색 줄눈](figures/wall.png)](figures/wall.png) | [![검은색과 흰색 칸을 수직으로 정렬한 비교 그림](figures/aligned.png)](figures/aligned.png) |
+| [![Gray mortar lines between staggered rows of tiles](figures/wall.png)](figures/wall.png) | [![Black and white tiles aligned in columns](figures/aligned.png)](figures/aligned.png) |
 
-두 그림의 회색 줄은 똑같이 수평입니다. 줄의 왼쪽 끝과 오른쪽 끝이 같은 높이인지 자로 확인해 보세요. [Gregory와 Heard(1979)](https://doi.org/10.1068/p080365)는 타일 대비, 줄눈 폭과 밝기에 따라 쐐기 모양 왜곡이 달라진다고 보고했습니다.
+The gray lines are horizontal in both images. Check the two ends of a line against a straightedge. [Gregory and Heard (1979)](https://doi.org/10.1068/p080365) reported that the apparent wedge distortion depends on tile contrast, mortar width, and mortar luminance.
 
-**도판의 식.** 타일 폭과 높이 $a=64$, 줄눈 $m=3$, 행 이동량 $\delta=32$ 또는 $0$픽셀로 둡니다. 정수 행 $r$과 타일의 밝고 어두운 상태 $b$는 다음과 같습니다.
+**Construction.** The square tiles have side length $a=64$ pixels. The mortar is $m=3$ pixels wide, and the row offset $\delta$ is either 32 or 0 pixels. For row index $r$, the binary tile value $b$ is:
 
 $$
 r=\left\lfloor\frac{y}{a+m}\right\rfloor,\qquad
 b=\left\lfloor\frac{x+\delta(r\bmod 2)}{a}\right\rfloor\bmod 2
 $$
 
-$y\bmod(a+m)\ge a$인 픽셀은 타일 대신 무조건 회색입니다. [자동 시험](core/examples/gallery.rs#L108-L116)은 두 조건의 모든 픽셀에서 이 사실을 검사합니다. **수평이라는 사실과 기울어 보인다는 경험은 서로 다른 검증 대상**입니다.
+Wherever $y\bmod(a+m)\ge a$, the renderer draws gray mortar instead of a tile. A [pixel-level test](core/examples/gallery.rs#L108-L116) checks the rule in both conditions. **The test verifies that the lines are horizontal. Only an observer can report whether they look tilted.**
 
-**편집기로 옮길 때:** 타일 크기, 행별 이동량, 줄눈 두께와 밝기를 조절하고, 누르는 동안 수평 기준선을 겹쳐 보이게 합니다. 포스터의 글자나 도형 안에만 무늬를 넣는 마스크는 다음 단계입니다.
+**Editor idea.** Expose tile size, row offset, mortar thickness, and brightness. Let the user hold a key to overlay horizontal reference lines. A mask could confine the pattern to lettering or a poster silhouette.
 
-## 2 · 팽창 — 경계가 흐린 검은 타원
+## 2 · Expansion: a dark ellipse with a soft boundary
 
-| 점 격자와 부드러운 경계 | 같은 격자와 선명한 경계 |
+| Dot grid with a soft edge | Same grid with a hard edge |
 |:---:|:---:|
-| [![주변으로 어둠이 번지는 타원](figures/hole.png)](figures/hole.png) | [![경계가 선명한 검은 타원](figures/hard.png)](figures/hard.png) |
+| [![A black ellipse fading into a dotted background](figures/hole.png)](figures/hole.png) | [![A sharply bounded black ellipse on the same background](figures/hard.png)](figures/hard.png) |
 
-[Laeng, Nabil, Kitaoka(2022)](https://doi.org/10.3389/fnhum.2022.877249)는 등간격 점과 중앙 타원으로 구성된 정지 패턴을 실험했습니다. 검은 구멍의 경우 참가자가 평가한 팽창감과 동공 확장 정도 사이에 관련성이 있었습니다. 물결은 동공을 측정하지 않으며, 그 연구의 관찰 결과를 이 도판에 그대로 적용하지 않습니다.
+[Laeng, Nabil, and Kitaoka (2022)](https://doi.org/10.3389/fnhum.2022.877249) studied static patterns with a central ellipse and regularly spaced dots. For black holes, participants’ ratings of apparent expansion were associated with pupil dilation. Mulgyeol does not measure pupils, and we have not tested whether that relationship holds for these figures.
 
-**도판의 식.** 중심 기준 타원 거리 $r$을 구한 뒤 배경의 밝기 배율 $g$를 완만하게 변화시킵니다. 아래 수치는 이 예제의 선택입니다.
+**Construction.** With coordinates measured from the center, calculate an elliptical radius $r$ and smoothly vary the background multiplier $g$:
 
 $$
 r=\sqrt{(x/210)^2+(y/132)^2},\quad t=\mathrm{clamp}\left(\frac{r-0.43}{1.14},0,1\right),\quad g=t^2(3-2t)
 $$
 
-오른쪽은 $r<1$이면 검정, 그 밖은 원래 점 배경입니다. 두 그림의 총 광량을 맞추지 않았으므로 경계만의 인과 효과를 검증하는 대조 실험으로 쓰면 안 됩니다. [도판 코드](core/examples/gallery.rs#L21-L37)
+The comparison is black where $r<1$ and retains the dot grid elsewhere. We did not match the total light output of the two images, so this comparison cannot isolate the causal effect of edge softness. See the [ellipse generator](core/examples/gallery.rs#L21-L37).
 
-**편집기로 옮길 때:** 중심 위치, 장축과 단축, 점 간격, 번지는 폭을 조정합니다. 이후 타원 거리를 임의 윤곽까지의 거리로 바꿔 글자나 로고에서도 팽창감이 생기는지 시험할 수 있습니다. 타원 이외의 효과는 아직 가설입니다.
+**Editor idea.** Let users adjust the center, major and minor axes, dot spacing, and transition width. Replacing elliptical radius with distance to an arbitrary outline would let us test letters and logos. Whether those shapes also appear to expand is an open question.
 
-## 3 · 거리 — 가까이서는 나비, 작게 보면 초승달
+## 3 · Distance: a butterfly up close, a crescent at a smaller scale
 
-아래 두 이미지는 **같은 PNG**입니다. 표시 폭만 다릅니다. 큰 그림에서는 날개의 미세한 선을, 작은 그림에서는 전체 명암 덩어리를 비교해 보세요.
+The two views below use **the same PNG**. Only the display width changes. Compare the fine lines on the wings in the larger view with the broad light and dark shapes in the smaller one.
 
-<p align="center"><a href="figures/hybrid.png"><img src="figures/hybrid.png" width="640" alt="나비의 윤곽선과 달의 밝은 덩어리가 겹친 큰 그림"></a>　<img src="figures/hybrid.png" width="80" alt="같은 파일의 작은 표시"></p>
+<p align="center"><a href="figures/hybrid.png"><img src="figures/hybrid.png" width="640" alt="Fine butterfly contours superimposed on a bright crescent"></a> &nbsp; <img src="figures/hybrid.png" width="80" alt="The same hybrid image at a smaller scale"></p>
 
-[저주파 원본 · 달](figures/moon.png) · [고주파 원본 · 나비](figures/wings.png) · [합성 코드](core/examples/gallery.rs#L39-L76)
+[Low-frequency source: moon](figures/moon.png) · [High-frequency source: butterfly](figures/wings.png) · [Compositing code](core/examples/gallery.rs#L39-L76)
 
-[Oliva, Torralba, Schyns(2006)](https://doi.org/10.1145/1141911.1141919)의 하이브리드 이미지는 관찰 거리에 따라 서로 다른 해석이 두드러지도록 공간 주파수 대역을 결합합니다. 두 원본의 형상과 배치가 잘 맞는지도 중요합니다. 화면 축소는 관찰 거리를 바꾸는 것과 동일한 실험이 아니라 간편한 미리보기입니다.
+[Oliva, Torralba, and Schyns (2006)](https://doi.org/10.1145/1141911.1141919) combined spatial frequency bands so that different interpretations of an image dominate at different viewing distances. Alignment and perceptual grouping matter too. Resizing on screen is a convenient preview, not a substitute for a viewing-distance experiment.
 
-**도판의 식.** $A$는 달, $B$는 흑백 나비입니다. $G_\sigma * I$는 표준편차 $\sigma$픽셀의 가우시안 흐림입니다. 달에서는 넓은 명암을 보존하고, 나비에서는 흐린 성분을 빼서 세부 선만 더합니다.
+**Construction.** Let $A$ be the moon, $B$ the monochrome butterfly, and $G_\sigma * I$ a Gaussian blur with standard deviation $\sigma$ pixels. We retain broad variations in the moon and subtract a blurred copy of the butterfly to extract its fine structure:
 
 $$
 H=\mathrm{clip}_{[0,255]}\left(G_{14}*A+0.66\,(B-G_3*B)\right)
 $$
 
-여기서는 8비트 채널 값을 직접 계산했습니다. 지각 실험용 선형 광량 합성이나 디스플레이 보정은 하지 않았습니다.
+This example operates directly on 8-bit channel values. It does not use calibrated display output or linear-light compositing.
 
-**편집기로 옮길 때:** 두 레이어의 기준점·회전·크기를 먼저 맞춘 뒤 두 주파수 경계와 혼합량을 조정합니다. 같은 결과를 원래 크기, 1/4, 1/12로 동시에 보여 주면 인쇄물과 썸네일을 비교하기 쉽습니다.
+**Editor idea.** Align the two layers by position, angle, and scale before adjusting the blur radii and mixing weight. Show the result at full size, one-quarter size, and one-twelfth size side by side.
 
-## 4 · 회전 — 방향을 뒤집으면 지각도 뒤집힐까?
+## 4 · Rotation: does reversing the pattern reverse perception?
 
-물결의 현재 [네 색 배치](README.md)는 경로 순서와 명도 대비를 설계합니다. 다음 두 연구는 **물리적으로 그린 방향을 정답으로 간주하면 안 되는 이유**를 보여 줍니다.
+The [four-color renderer](README.md#how-it-works) controls path direction and lightness contrast. Two findings suggest why **the direction encoded in the image should not be treated as the observer’s answer**.
 
-- [Otero-Millan, Macknik, Martinez-Conde(2012)](https://doi.org/10.1523/JNEUROSCI.5823-11.2012)는 회전 착시 관찰 중 눈 움직임을 기록해 미세 도약 안구운동·눈 깜박임과 회전 지각의 관련성을 보고했습니다. 관찰 방식도 실험 조건입니다.
-- [Atala-Gérard와 Bach(2017)](https://doi.org/10.1177/2041669517691779)는 두 중간 휘도를 바꿔 주관적 회전을 상쇄하는 속도를 측정했고, 일부 조합에서는 약한 반대 방향 회전을 관찰했습니다. 실험의 **상대 휘도**는 코드의 CIELAB **명도**와 같은 수치가 아닙니다. 논문의 휘도 비율을 그대로 L*에 대입하지 않습니다.
+- [Otero-Millan, Macknik, and Martinez-Conde (2012)](https://doi.org/10.1523/JNEUROSCI.5823-11.2012) recorded eye movements and found a link between microsaccades, blinks, and perceived rotation. How an observer views the pattern is part of the experimental setup.
+- [Atala-Gérard and Bach (2017)](https://doi.org/10.1177/2041669517691779) varied the two intermediate luminance levels and measured the physical rotation needed to cancel perceived rotation. Some combinations produced a weaker illusion in the opposite direction. The study’s **relative luminance** values are not numerically interchangeable with CIELAB **lightness**. Do not copy the percentages directly into the renderer’s L* slots.
 
-**다음 실험:** 같은 경로에서 기본 배열, 역순 배열, 대칭 조각을 만듭니다. 파일명 대신 무작위 기호를 표시하고 방향을 ‘시계 / 반시계 / 없음 / 불확실’로 기록합니다. 관찰자별로 표시 크기, 거리, 조건 순서, 무늬 폭, 시드를 함께 기록합니다. 자동 시험의 명도 에너지나 파일 해시로 관찰자 응답을 대신하지 않습니다.
+**Proposed test.** Hold geometry constant and compare the normal sequence, its reversal, and symmetric fragments. Randomize presentation order, use neutral identifiers instead of informative filenames, and record clockwise, counterclockwise, none, or uncertain. Log display size, viewing distance, order, pattern width, and seed for each observer. Neither the layout score nor a matching file hash can substitute for an observer’s response.
 
-## 5 · 어떤 순서로 확장할까?
+## 5 · Proposed development order
 
-| 우선순위 | 만들어 볼 기능 | 구현 판단과 검증 기준 |
+| Priority | Feature | Implementation and evaluation |
 |---|---|---|
-| 1 | 사진 없이 시작하는 패턴 편집기 | 카페 벽과 검은 타원은 픽셀 좌표만으로 생성할 수 있습니다. 먼저 슬라이더·비교 보기·설정 저장을 붙이고, 원래 설정으로 되돌렸을 때 같은 픽셀이 나오는지 검사합니다. |
-| 2 | 직접 그리는 흐름과 무늬 | 붓 방향을 벡터장 제약으로 쓰고 기존 유선 적분·팔레트 계산을 재사용합니다. 경로를 바꾸지 않은 채 개별 방향을 바꾸는 실험부터 시작합니다. [Chi 외(2014)의 RAP 형상 텍스처 연구](https://doi.org/10.1007/s00371-014-0989-3)도 후속 검토 대상입니다. |
-| 3 | 두 장을 정렬하는 하이브리드 모드 | 이미지 한 장과 영역 마스크라는 현재 입력 모델을 확장해야 합니다. 정렬 좌표, 흐림 폭, 혼합량을 프로젝트에 기록하고, 가까운 조건과 먼 조건에서 먼저 식별되는 대상을 따로 조사합니다. |
-| 4 | 회전하거나 뒤집으면 의미가 바뀌는 그림 | [Geng, Park, Owens의 Visual Anagrams, CVPR 2024](https://dangeng.github.io/visual_anagrams/)는 사전 학습한 확산 모델로 여러 변환에서 다른 해석을 갖는 이미지를 만듭니다. 현재의 로컬 Rust 도구와 달리 모델과 추론 환경이 필요하므로 별도 연구로 분리합니다. |
+| 1 | Start with a blank canvas | The wall and ellipse need only pixel coordinates. Add sliders, comparison views, and saved settings. Verify that restoring the settings restores the pixels. |
+| 2 | Draw flow with a brush | Treat stroke directions as constraints on the field. Reuse the streamline integrator and palette code. Begin by reversing selected paths without changing their geometry. [Chi et al. (2014) on RAP shape texturing](https://doi.org/10.1007/s00371-014-0989-3) is a candidate for further reading. |
+| 3 | Align two images for a hybrid | Extend the current image-plus-mask project model. Save alignment, blur radii, and mixing weight. Ask which subject observers identify first at near and far distances. |
+| 4 | Change meaning under rotation or reflection | [Visual Anagrams by Geng, Park, and Owens (CVPR 2024)](https://dangeng.github.io/visual_anagrams/) uses pretrained diffusion models to generate images with different interpretations under transformations. Treat this as a separate investigation because it requires model weights and an inference environment. |
 
-핵심은 모든 착시를 한 필터로 처리하지 않는 것입니다. **경로**가 필요한 회전, **좌표**로 그리는 기하 패턴, **두 원본**을 결합하는 주파수 합성은 서로 다른 입력을 받습니다. 공유할 것은 미리보기, 조건 비교, 프로젝트 저장, PNG 출력입니다.
+Rotation needs paths, geometric patterns need coordinates, and frequency blending needs two source images. Keep those inputs distinct. The editor can share previews, comparisons, project storage, and PNG export across all three.
 
-### 자료 범위
+### Scope of the literature review
 
-원 논문은 [Chi 외(2008)](https://doi.org/10.1145/1360612.1360661)의 본문과 수식을 기준으로 삼았습니다. 확장 자료는 출판사 서지·초록, [팽창 착시 연구 본문](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2022.877249/full), Visual Anagrams 저자 페이지를 대조한 선별 목록입니다. 2014년 형상 텍스처 논문은 서지 확인까지만 했습니다. 체계적 문헌 고찰이나 관찰자 연구 결과가 아닙니다.
+The main implementation draws on the text and equations in [Chi et al. (2008)](https://doi.org/10.1145/1360612.1360661). The additional references are a selection based on publication records and abstracts, the [full expanding-hole study](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2022.877249/full), and the Visual Anagrams authors’ project page. Only the bibliographic record was checked for the 2014 shape-texturing paper. This is neither a systematic review nor a report of new observer data.
