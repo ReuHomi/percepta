@@ -1,3 +1,4 @@
+use crate::Experiment;
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -8,6 +9,8 @@ use std::{
 pub struct Project {
     pub format: String,
     pub version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub experiment: Option<Experiment>,
     pub input: PathBuf,
     pub seed: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -55,6 +58,7 @@ impl Default for Project {
         Self {
             format: FORMAT.into(),
             version: 1,
+            experiment: None,
             input: "@example".into(),
             seed: 1,
             mask: None,
@@ -97,10 +101,42 @@ pub(crate) fn write_complete(path: &Path, bytes: &[u8]) -> Result<(), String> {
 }
 
 impl Project {
+    pub fn study(experiment: Experiment) -> Self {
+        Self {
+            experiment: Some(experiment),
+            version: 2,
+            output: Output {
+                long_side: 1024,
+                symmetric: false,
+            },
+            ..Self::default()
+        }
+    }
+
+    fn source_paths(&self) -> impl Iterator<Item = &PathBuf> {
+        let hybrid = match &self.experiment {
+            Some(Experiment::Hybrid(h)) => [h.far.as_ref(), h.near.as_ref()],
+            _ => [None, None],
+        };
+        std::iter::once(&self.input)
+            .chain(&self.mask)
+            .chain(hybrid.into_iter().flatten())
+    }
+
+    fn source_paths_mut(&mut self) -> impl Iterator<Item = &mut PathBuf> {
+        let hybrid = match &mut self.experiment {
+            Some(Experiment::Hybrid(h)) => [h.far.as_mut(), h.near.as_mut()],
+            _ => [None, None],
+        };
+        std::iter::once(&mut self.input)
+            .chain(&mut self.mask)
+            .chain(hybrid.into_iter().flatten())
+    }
+
     pub fn protect_input(&self, path: &Path) -> Result<(), String> {
         if let Ok(dest) = path.canonicalize()
-            && std::iter::once(&self.input)
-                .chain(&self.mask)
+            && self
+                .source_paths()
                 .any(|p| p.canonicalize().is_ok_and(|x| x == dest))
         {
             return Err("원본과 마스크를 보호하려면 다른 경로를 선택하세요.".into());
@@ -108,8 +144,16 @@ impl Project {
         Ok(())
     }
     pub fn validate(&self) -> Result<(), String> {
-        if self.format != FORMAT || self.version != 1 {
+        if self.format != FORMAT || self.version != if self.experiment.is_some() { 2 } else { 1 } {
             return Err("지원하지 않는 프로젝트 형식입니다.".into());
+        }
+        if let Some(study) = &self.experiment {
+            if self.mask.is_some() || self.input != Path::new("@example") {
+                return Err(
+                    "착시 실험은 일반 이미지나 마스크 대신 실험별 입력을 사용합니다.".into(),
+                );
+            }
+            study.validate()?;
         }
         if self.input.as_os_str().is_empty()
             || !matches!(self.flow.method.as_str(), "boundary" | "skeleton")
@@ -139,10 +183,11 @@ impl Project {
             }
             p.validate()?;
             let base = path.parent().unwrap_or(Path::new("."));
-            if p.input != Path::new("@example") {
-                p.input = base.join(p.input);
+            for source in p.source_paths_mut() {
+                if source != Path::new("@example") {
+                    *source = base.join(&*source);
+                }
             }
-            p.mask = p.mask.map(|x| base.join(x));
             p
         } else {
             Self {
@@ -150,11 +195,10 @@ impl Project {
                 ..Self::default()
             }
         };
-        if p.input != Path::new("@example") {
-            p.input = std::path::absolute(&p.input).map_err(|e| e.to_string())?;
-        }
-        if let Some(mask) = &p.mask {
-            p.mask = Some(std::path::absolute(mask).map_err(|e| e.to_string())?);
+        for source in p.source_paths_mut() {
+            if source != Path::new("@example") {
+                *source = std::path::absolute(&*source).map_err(|e| e.to_string())?;
+            }
         }
         Ok(p)
     }
@@ -164,7 +208,7 @@ impl Project {
         let mut p = self.clone();
         let base = std::path::absolute(path).map_err(|e| e.to_string())?;
         if let Some(dir) = base.parent() {
-            for item in std::iter::once(&mut p.input).chain(&mut p.mask) {
+            for item in p.source_paths_mut() {
                 if let Ok(rel) = item.strip_prefix(dir) {
                     *item = rel.to_owned()
                 }

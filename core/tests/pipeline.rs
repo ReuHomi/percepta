@@ -1,5 +1,5 @@
 use image::{Rgb, RgbImage};
-use percepta_core::{Project, export_png, generate};
+use percepta_core::{Experiment, Hole, Hybrid, Project, Wall, export_png, generate};
 use std::{fs, path::PathBuf, sync::atomic::AtomicBool};
 
 fn dir(name: &str) -> PathBuf {
@@ -128,5 +128,100 @@ fn limits_and_cancel() {
     p.output.long_side = 8192;
     assert!(p.validate().is_ok());
     p.lines.width_ratio = f32::NAN;
+    assert!(p.validate().is_err());
+}
+
+#[test]
+fn mortar_is_horizontal_and_unchanged() {
+    let mut p = Project::study(Experiment::Wall(Wall::default()));
+    let cancel = AtomicBool::new(false);
+    for control in [false, true] {
+        p.output.symmetric = control;
+        let img = generate(&p, &cancel).unwrap().image;
+        assert_eq!(img.dimensions(), (1024, 533));
+        for (x, y, pixel) in img.enumerate_pixels() {
+            assert_eq!(pixel.0 == [124; 3], y % 67 >= 64, "{x},{y}");
+        }
+        assert_eq!(img.get_pixel(40, 0) == img.get_pixel(40, 67), control);
+    }
+}
+
+#[test]
+fn ellipse_control_and_scaling() {
+    let cancel = AtomicBool::new(false);
+    let mut p = Project::study(Experiment::Hole(Hole::default()));
+    p.output.long_side = 2048;
+    let soft = generate(&p, &cancel).unwrap().image;
+    assert_eq!(soft.dimensions(), (2048, 1280));
+    p.output.symmetric = true;
+    let hard = generate(&p, &cancel).unwrap().image;
+    assert!(soft != hard);
+    assert_eq!(soft.get_pixel(0, 0), hard.get_pixel(0, 0));
+    p.output.symmetric = false;
+    p.experiment = Some(Experiment::Hole(Hole {
+        softness: 0.,
+        ..Default::default()
+    }));
+    assert!(generate(&p, &cancel).unwrap().image == hard);
+}
+
+#[test]
+fn hybrid_sources_round_trip_and_color_detail() {
+    let dir = dir("합성");
+    let near = dir.join("near.png");
+    let far = dir.join("far.png");
+    RgbImage::from_pixel(384, 256, Rgb([100, 120, 140]))
+        .save(&far)
+        .unwrap();
+    RgbImage::from_fn(256, 320, |x, _| Rgb([0, if x < 128 { 0 } else { 255 }, 0]))
+        .save(&near)
+        .unwrap();
+    let h = Hybrid {
+        near: Some(near.clone()),
+        far: Some(far.clone()),
+        angle: 4.,
+        x: 30.,
+        zoom: 1.2,
+        ..Default::default()
+    };
+    let mut p = Project::study(Experiment::Hybrid(h));
+    assert!(p.protect_input(&near).is_err() && p.protect_input(&far).is_err());
+    let saved = dir.join("hybrid.json");
+    p.save(&saved).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&fs::read(&saved).unwrap()).unwrap();
+    assert_eq!(json["experiment"]["near"], "near.png");
+    assert_eq!(json["experiment"]["far"], "far.png");
+    assert_eq!(Project::open(&saved).unwrap(), p);
+    let cancel = AtomicBool::new(false);
+    let mixed = generate(&p, &cancel).unwrap().image;
+    p.output.symmetric = true;
+    let base = generate(&p, &cancel).unwrap().image;
+    assert!(
+        base.pixels()
+            .zip(mixed.pixels())
+            .all(|(a, b)| a[0] == b[0] && a[2] == b[2])
+    );
+    assert!(mixed != base);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn reject_invalid_study_settings_and_versions() {
+    let mut p = Project::study(Experiment::Wall(Wall {
+        tile: 0,
+        ..Default::default()
+    }));
+    assert!(p.validate().is_err());
+    p.experiment = Some(Experiment::Hybrid(Hybrid {
+        zoom: f32::NAN,
+        ..Default::default()
+    }));
+    assert!(p.validate().is_err());
+    p.experiment = Some(Experiment::Hole(Default::default()));
+    assert!(generate(&p, &AtomicBool::new(true)).is_err());
+    p.version = 1;
+    assert!(p.validate().is_err());
+    p.version = 2;
+    p.experiment = None;
     assert!(p.validate().is_err());
 }

@@ -4,7 +4,8 @@ use egui::{
     Align, Align2, Button, Color32, Context, FontId, Frame, Layout, Panel, RichText, Stroke,
     TextureHandle, Ui, vec2,
 };
-use percepta_core::{Project, ResultImage, export_png, generate};
+use percepta_core::{Experiment, Project, ResultImage, export_png, generate};
+mod lab;
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -99,7 +100,8 @@ fn texture(ctx: &Context, name: &str, img: &image::RgbImage) -> TextureHandle {
 }
 struct Preview {
     project: Project,
-    original: TextureHandle,
+    original: Option<TextureHandle>,
+    distances: Vec<TextureHandle>,
     result: TextureHandle,
     labels: Vec<usize>,
     width: usize,
@@ -110,9 +112,22 @@ struct Preview {
 }
 impl Preview {
     fn new(ctx: &Context, project: Project, r: ResultImage) -> Self {
+        let mut distances = vec![];
+        if matches!(project.experiment, Some(Experiment::Hybrid(_))) {
+            for factor in [4, 12] {
+                let small = image::imageops::resize(
+                    &r.image,
+                    r.image.width() / factor,
+                    r.image.height() / factor,
+                    image::imageops::FilterType::Triangle,
+                );
+                distances.push(texture(ctx, "거리별 미리보기", &small));
+            }
+        }
         Self {
             project,
-            original: texture(ctx, "원본", &r.original),
+            original: (r.original.width() > 0).then(|| texture(ctx, "원본", &r.original)),
+            distances,
             result: texture(ctx, "미리보기", &r.image),
             labels: r.field.labels,
             width: r.field.w,
@@ -131,6 +146,9 @@ struct Job {
 }
 struct Studio {
     project: Project,
+    sessions: [Option<Project>; 4],
+    guides: bool,
+    distance: usize,
     preview: Option<Preview>,
     job: Option<Job>,
     pending: Option<Instant>,
@@ -145,6 +163,9 @@ impl Studio {
         theme(ctx);
         let mut app = Self {
             project: Project::default(),
+            sessions: Default::default(),
+            guides: false,
+            distance: 0,
             preview: None,
             job: None,
             pending: None,
@@ -233,9 +254,7 @@ impl Studio {
     fn open(&mut self, path: &Path) {
         match Project::open(path) {
             Ok(p) => {
-                self.project = p;
-                self.original = false;
-                self.schedule();
+                self.select_project(p);
             }
             Err(e) => self.error = e,
         }
@@ -287,9 +306,7 @@ impl Studio {
                         self.open(&path);
                     }
                     if ui.button("예제").clicked() {
-                        self.project = Project::default();
-                        self.original = false;
-                        self.schedule();
+                        self.select_project(lab::preset(lab::index(&self.project)));
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
@@ -300,7 +317,13 @@ impl Studio {
                             .clicked()
                             && let Some(path) = rfd::FileDialog::new()
                                 .add_filter("PNG 이미지", &["png"])
-                                .set_file_name(if self.project.output.symmetric {
+                                .set_file_name(if self.project.experiment.is_some() {
+                                    if self.project.output.symmetric {
+                                        "Percepta-control.png"
+                                    } else {
+                                        "Percepta-study.png"
+                                    }
+                                } else if self.project.output.symmetric {
                                     "비교.png"
                                 } else {
                                     "Percepta.png"
@@ -341,8 +364,50 @@ impl Studio {
             });
     }
     fn controls(&mut self, ui: &mut Ui) {
+        self.modes(ui);
         let before = self.project.clone();
         let p = &mut self.project;
+        if let Some(study) = &mut p.experiment {
+            lab::settings(ui, study);
+        } else {
+            Self::flow_controls(ui, p);
+        }
+        ui.separator();
+        ui.add_space(3.);
+        ui.label(RichText::new("내보내기").size(17.).strong());
+        ui.horizontal(|ui| {
+            caption(ui, "긴 변");
+            ui.add(
+                egui::DragValue::new(&mut p.output.long_side)
+                    .range(1..=8192)
+                    .speed(8.)
+                    .suffix(" px"),
+            );
+        });
+        ui.horizontal(|ui| {
+            for n in [1024, 2048, 4096, 8192] {
+                ui.selectable_value(&mut p.output.long_side, n, n.to_string());
+            }
+        });
+        let tabs = lab::tabs(p);
+        caption(
+            ui,
+            &format!(
+                "{}  ·  sRGB PNG",
+                tabs[if p.output.symmetric { 2 } else { 0 }]
+            ),
+        );
+        if before.regions != p.regions || before.mask != p.mask {
+            p.flow.flipped_regions.clear();
+        }
+        let mut previous = before;
+        previous.output.long_side = p.output.long_side;
+        if previous != *p {
+            self.original = false;
+            self.schedule();
+        }
+    }
+    fn flow_controls(ui: &mut Ui, p: &mut Project) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("무늬 설정").size(19.).strong());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -361,7 +426,7 @@ impl Studio {
         if ui
             .add(
                 egui::Slider::new(&mut percent, 0.6..=4.)
-                    .fixed_decimals(2)
+                    .custom_formatter(|v, _| format!("{v:.2}"))
                     .suffix(" %"),
             )
             .changed()
@@ -424,7 +489,7 @@ impl Studio {
             caption(ui, "무늬 길이 / 선 폭");
             ui.add(
                 egui::Slider::new(&mut p.lines.seglen_ratio, 3.0..=8.)
-                    .fixed_decimals(1)
+                    .custom_formatter(|v, _| format!("{v:.1}"))
                     .suffix(" 배"),
             );
             caption(ui, "구분선 두께");
@@ -455,40 +520,6 @@ impl Studio {
                 caption(ui, &m.file_name().unwrap_or_default().to_string_lossy());
             }
         });
-        ui.separator();
-        ui.add_space(3.);
-        ui.label(RichText::new("내보내기").size(17.).strong());
-        ui.horizontal(|ui| {
-            caption(ui, "긴 변");
-            ui.add(
-                egui::DragValue::new(&mut p.output.long_side)
-                    .range(1..=8192)
-                    .speed(8.)
-                    .suffix(" px"),
-            );
-        });
-        ui.horizontal(|ui| {
-            for n in [1024, 2048, 4096, 8192] {
-                ui.selectable_value(&mut p.output.long_side, n, n.to_string());
-            }
-        });
-        caption(
-            ui,
-            if p.output.symmetric {
-                "대칭 비교 이미지  ·  sRGB PNG"
-            } else {
-                "착시 이미지  ·  sRGB PNG"
-            },
-        );
-        if before.regions != p.regions || before.mask != p.mask {
-            p.flow.flipped_regions.clear();
-        }
-        let mut previous = before;
-        previous.output.long_side = p.output.long_side;
-        if previous != *p {
-            self.original = false;
-            self.schedule();
-        }
     }
     fn footer(&mut self, ui: &mut Ui) {
         Panel::bottom("안내").frame(Frame::NONE.fill(BAR).inner_margin(egui::Margin::symmetric(18,9))).show(ui,|ui|{
@@ -521,9 +552,15 @@ impl Studio {
                 } else {
                     0
                 };
-                for (n, label) in ["착시", "원본", "대칭 비교"].into_iter().enumerate() {
+                for (n, label) in lab::tabs(&self.project).into_iter().enumerate() {
+                    if label.is_empty() {
+                        continue;
+                    }
                     if ui.selectable_value(&mut mode, n, label).clicked() {
                         self.original = mode == 1;
+                        if self.original {
+                            self.distance = 0;
+                        }
                         if !self.original && self.project.output.symmetric != (mode == 2) {
                             self.project.output.symmetric = mode == 2;
                             self.schedule();
@@ -537,42 +574,67 @@ impl Studio {
                 });
             });
             ui.add_space(5.);
-            let name = if self.project.input == Path::new("@example") {
-                "예제 · 해 질 녘".into()
+            if self.project.experiment.is_some() {
+                self.study_toolbar(ui);
             } else {
-                self.project
-                    .input
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned()
-            };
-            ui.horizontal(|ui| {
-                if let Some(v) = &self.preview {
-                    caption(
-                        ui,
-                        &format!("영역 {}개   /   유선 {}개", v.colors.len(), v.lines),
-                    );
-                }
-                ui.add(egui::Label::new(RichText::new(name).color(MUTED).size(13.)).truncate());
-            });
+                let name = if self.project.input == Path::new("@example") {
+                    "예제 · 해 질 녘".into()
+                } else {
+                    self.project
+                        .input
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned()
+                };
+                ui.horizontal(|ui| {
+                    if let Some(v) = &self.preview
+                        && v.project.experiment.is_none()
+                    {
+                        caption(
+                            ui,
+                            &format!("영역 {}개   /   유선 {}개", v.colors.len(), v.lines),
+                        );
+                    }
+                    ui.add(egui::Label::new(RichText::new(name).color(MUTED).size(13.)).truncate());
+                });
+            }
         }
-        let Some(v) = &self.preview else {
+        let Some(v) = self
+            .preview
+            .as_ref()
+            .filter(|v| lab::index(&v.project) == lab::index(&self.project))
+        else {
             ui.centered_and_justified(|ui| {
-                ui.label("이미지를 여기에 끌어 놓으세요");
+                ui.label(if self.error.is_empty() {
+                    "미리보기 준비 중…"
+                } else {
+                    "설정을 확인해 주세요."
+                });
             });
             return;
         };
+        let small = self
+            .distance
+            .checked_sub(1)
+            .and_then(|i| v.distances.get(i))
+            .filter(|_| !self.original);
         let tex = if self.original {
-            &v.original
+            v.original.as_ref()
         } else {
-            &v.result
-        };
+            small
+        }
+        .unwrap_or(&v.result);
         let s = tex.resolution_vec2();
         let area = ui.available_rect_before_wrap();
+        let fit = if small.is_some() {
+            v.result.resolution_vec2()
+        } else {
+            s
+        };
         let rect = egui::Rect::from_center_size(
             area.center(),
-            s * (area.width() / s.x).min(area.height() / s.y).max(0.),
+            s * (area.width() / fit.x).min(area.height() / fit.y).max(0.),
         );
         ui.painter().image(
             tex.id(),
@@ -581,13 +643,19 @@ impl Studio {
             Color32::WHITE,
         );
         let resp = ui.interact(rect, ui.scope_id().with("그림"), egui::Sense::click());
+        if self.guides
+            && let Some(Experiment::Wall(w)) = &v.project.experiment
+        {
+            lab::rulers(ui, rect, w);
+        }
         if self.focus {
             if resp.clicked() {
                 self.focus = false;
             }
             return;
         }
-        if self.job.is_none()
+        if v.project.experiment.is_none()
+            && self.job.is_none()
             && self.pending.is_none()
             && self.error.is_empty()
             && let Some(pos) = resp.hover_pos()
@@ -724,4 +792,19 @@ fn studio_frames() {
         app.focus = false;
         app.original = false;
     }
+    for id in 1..=3 {
+        app.select_project(lab::preset(id));
+        app.pending = None;
+        let r = generate(&app.project, &AtomicBool::new(false)).unwrap();
+        app.preview = Some(Preview::new(&ctx, app.project.clone(), r));
+        app.guides = id == 1;
+        frame(&mut app, 870., 600.);
+        frame(&mut app, 1240., 850.);
+        if id == 3 {
+            assert_eq!(app.preview.as_ref().unwrap().distances.len(), 2);
+            app.distance = 2;
+            frame(&mut app, 870., 600.);
+        }
+    }
+    assert_eq!(app.sessions[0], Some(Project::default()));
 }

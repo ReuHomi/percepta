@@ -14,12 +14,28 @@ Install Rust 1.95 or later with Cargo, the MSVC build tools, and the Windows SDK
 1. From the repository root, run `cargo run --release --locked -p percepta`.
 2. Read the viewing warning. Once the example is ready, select the wide button on the left to open the sunset poster. The button on the right closes the app.
 3. Drop a PNG, JPEG, or project JSON onto the window. Alternatively, use the first button next to the logo in the top bar. Both image dimensions must be between 256 and 4096 pixels.
-4. The three tabs above the canvas show the **illusion**, **original**, and **symmetric comparison**, from left to right. Press `F11` to hide the controls. Press `F11` or `Esc`, or click the picture, to return.
+4. In streamline mode the three tabs above the canvas show the **illusion**, **original**, and **symmetric comparison**, from left to right. Press `F11` to hide the controls. Press `F11` or `Esc`, or click the picture, to return.
 5. Use the highlighted button at the top right to export a PNG. The comparison tab exports the symmetric version. The original tab only changes the preview; it does not export the source image. Check the export mode at the bottom of the settings panel.
 
 Try viewing from about half a screen width away, shifting your gaze between different parts of the image. Some viewers may not perceive motion.
 
-## Adjust the image
+## Illusion Lab
+
+Use the four buttons at the top of the right sidebar. The first opens the original streamline editor. The others start with built-in examples. Switching modes keeps the last settings for each mode during the session. The example button in the header resets the current mode. Save each project separately.
+
+| Mode | Edit | Compare above the canvas |
+|---|---|---|
+| Café Wall · top right | Tile size, alternating row shift as a fraction of a tile, mortar width and gray level | Aligned rows. Toggle the horizontal guides to verify the lines. |
+| Expanding ellipse · bottom left | Horizontal and vertical radii, dot spacing and edge softness | A sharp edge on the same grid. |
+| Hybrid · bottom right | Use the first file button for the far image and the second for the near image. Adjust the blur radii and detail weight. Expand the alignment controls to translate, scale or rotate the near layer. | Switch between the blend, the aligned near source and the low-pass layer alone. Preview at full, quarter or one-twelfth width. |
+
+The comparison condition is stored and exported. The guides, distance preview and near-source preview do not change the exported pixels. Dropping a single image into the main window starts a streamline project; use the layer buttons to replace hybrid inputs.
+
+Measurements refer to a 1024-pixel-wide canvas. The hybrid fits each source to a 4:3 frame by center cropping, preserving aspect ratio. Transformed edges extend the nearest border pixel. Both blurs use a 1024 × 768 grid; larger outputs sample near detail from the source at export resolution. Smaller exports downsample the composite, so some fine detail can disappear.
+
+Experiment projects use version 2 JSON. Keep both source images with the project; they are referenced by path, not embedded. Older builds cannot open these projects. The original streamline mode still writes version 1.
+
+## Adjust the streamline image
 
 | Control | What to try |
 |---|---|
@@ -53,6 +69,20 @@ $cli = '.\target\release\percepta-cli.exe'
 & $cli --rgb 30,60,160
 ```
 
+### Experiment commands
+
+```powershell
+& $cli --experiment wall --tile 72 --offset 0.4 --mortar 4 --gray 120 --save-project wall.json -o wall.png
+& $cli wall.json --control -o aligned.png
+& $cli --experiment hole --radius-x 225 --radius-y 148 --spacing 36 --softness 1.3 -o hole.png
+& $cli --experiment hybrid --far figures/moon.png --near figures/wings.png --low 14 --high 3 --mix 0.66 --x -8 --y 12 --zoom 1.1 --angle -5 --save-project hybrid.json -o hybrid.png
+& $cli hybrid.json --size 2048 --mix 0.8 -o revised.png
+```
+
+Omit either hybrid path to use its built-in layer. Add `--control` to select the comparison condition or `--control=false` to restore the main condition. A saved project already specifies the mode. Use `--help` for numeric limits.
+
+### Streamline options
+
 | Option | Meaning |
 |---|---|
 | `--flow along`, `across`, `shape` | Follow the boundary, cross it, or follow the region’s long axis. |
@@ -66,6 +96,7 @@ $cli = '.\target\release\percepta-cli.exe'
 ## Reference images and tests
 
 - [Poster project](poster.json) uses the built-in sunset, so no external photo is needed.
+- [Sunset and butterfly](sunset-hybrid.json) loads two images from the adjacent `figures` folder. Open the JSON directly to try the alignment tools.
 - [Asymmetric output](figures/poster.png) and [symmetric comparison](figures/symmetric.png) share the same paths.
 - [Circular flow](figures/manual.png) uses alternating directions on neighboring disks.
 
@@ -75,4 +106,4 @@ cargo test --release --workspace --all-targets --locked
 cargo clippy --release --workspace --all-targets --locked -- -D warnings
 ```
 
-The workspace separates the [rendering library](core), [desktop editor](desktop), and [command-line tool](cli). The [research notes](RESEARCH.md) distinguish the gallery experiments from features available in the editor.
+The workspace separates the [rendering library](core), [desktop editor](desktop), and [command-line tool](cli). The [research notes](RESEARCH.md) describe the perceptual questions behind each mode.

@@ -3,6 +3,8 @@ mod color;
 pub use color::{lab, rap};
 mod project;
 pub use project::*;
+mod experiments;
+pub use experiments::{Experiment, Hole, Hybrid, Wall};
 mod draw;
 mod fragments;
 mod lines;
@@ -19,6 +21,7 @@ fn check(cancel: &AtomicBool) -> Result<(), String> {
     }
 }
 
+#[derive(Default)]
 pub struct Field {
     pub w: usize,
     pub h: usize,
@@ -29,8 +32,10 @@ pub struct Field {
 }
 
 pub struct ResultImage {
+    /// Source preview, or the aligned near layer for a hybrid. Empty for procedural patterns.
     pub original: RgbImage,
     pub image: RgbImage,
+    /// Only the streamline renderer supplies a segmentation field.
     pub field: Field,
     pub line_count: usize,
 }
@@ -84,6 +89,9 @@ fn load(path: &Path) -> Result<RgbImage, String> {
 pub fn generate(p: &Project, cancel: &AtomicBool) -> Result<ResultImage, String> {
     p.validate()?;
     check(cancel)?;
+    if let Some(study) = &p.experiment {
+        return study.render(&p.output, cancel);
+    }
     let original = if p.input == Path::new("@example") {
         poster()
     } else {
@@ -148,6 +156,9 @@ pub fn export_png(path: &Path, img: &RgbImage, cancel: &AtomicBool) -> Result<()
 
 pub fn manual(p: &Project, cancel: &AtomicBool) -> Result<RgbImage, String> {
     p.validate()?;
+    if p.experiment.is_some() {
+        return Err("원형 유선은 착시 실험과 함께 사용할 수 없습니다.".into());
+    }
     let w = 1024;
     let h = 768;
     let width = p.lines.width_ratio * h as f32;

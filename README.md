@@ -4,6 +4,8 @@
 
 **Can you draw the direction of motion in a still image?** Percepta is a Rust research project that turns photos and posters into ribbons of repeating color. Every image below is static. Nothing on this page animates the pixels.
 
+**New in 0.2:** Create a Café Wall or expanding ellipse without a photo, or combine two images into a hybrid. All three [experiments](GUIDE.md#illusion-lab) are editable in the desktop app and CLI.
+
 [Quick start](#quick-start) · [User guide](GUIDE.md) · [How it works](#how-it-works) · [Research notes](RESEARCH.md) · [Original paper](https://doi.org/10.1145/1360612.1360661)
 
 > [!CAUTION]
@@ -118,6 +120,12 @@ Tests cover reference palettes, color lengths on a straight line, opposing regio
 |:---:|:---:|:---:|
 | [![Café wall](figures/wall.png)](figures/wall.png) | [![Dark ellipse with a soft boundary](figures/hole.png)](figures/hole.png) | [![Crescent moon and butterfly](figures/hybrid.png)](figures/hybrid.png) |
 
-These three studies are [standalone Rust examples](core/examples/gallery.rs), not desktop tools. See the **[research notes](RESEARCH.md)** for comparison images, equations, references, and proposed experiments.
+Select a study at the top of the right sidebar, or try the following commands. The desktop app, CLI, and [gallery](core/examples/gallery.rs) share the same [renderers](core/src/experiments.rs). See the **[research notes](RESEARCH.md)** for comparisons, equations, and references.
+
+```sh
+cargo run --release --locked -p percepta-cli -- --experiment wall --offset 0.5 -o wall.png
+cargo run --release --locked -p percepta-cli -- --experiment hole --softness 1.14 -o hole.png
+cargo run --release --locked -p percepta-cli -- --experiment hybrid --save-project hybrid.json -o hybrid.png
+```
 
 All figures were created for this repository. It does not distribute the paper’s PDF, its illustrations, or third-party photos.

@@ -4,6 +4,8 @@
 
 **정지된 그림에 움직임의 방향을 그릴 수 있을까?** 퍼셉타는 사진이나 포스터를 색이 반복되는 곡선으로 바꾸는 Rust 연구 프로젝트입니다. 아래 그림은 모두 한 프레임의 PNG입니다. 동영상도, 재생 코드도 없습니다.
 
+**0.2에서 추가된 착시 실험실:** 사진 없이 카페 벽과 팽창 타원을 그리거나, 두 사진을 합쳐 거리별로 다른 그림을 만들 수 있습니다. 데스크톱과 CLI 모두에서 편집하고 저장할 수 있습니다.
+
 [실행 방법](#바로-실행하기) · [사용 안내(영문)](GUIDE.md) · [수식과 구현](#그림을-만드는-세-가지-규칙) · [연구 노트(영문)](RESEARCH.md) · [원 논문](https://doi.org/10.1145/1360612.1360661)
 
 > [!CAUTION]
@@ -118,6 +120,12 @@ cargo clippy --release --workspace --all-targets --locked -- -D warnings
 |:---:|:---:|:---:|
 | [![카페 벽](figures/wall.png)](figures/wall.png) | [![팽창 타원](figures/hole.png)](figures/hole.png) | [![초승달과 나비](figures/hybrid.png)](figures/hybrid.png) |
 
-위 세 가지는 데스크톱 메뉴가 아니라 [별도 실험 코드](core/examples/gallery.rs)로 만든 도판입니다. **[연구 노트에서 비교 그림, 생성 수식, 참고 논문과 다음 개발 순서 보기 →](RESEARCH.md)**
+오른쪽 **착시 실험실**에서 모드를 선택하세요. 카페 벽은 수평 기준선을 켜서 확인하고, 팽창 타원은 선명한 경계와 비교할 수 있습니다. 하이브리드는 **원경 열기**에 멀리서 보일 큰 형태를, **근경 열기**에 가까이서 보일 세부선을 넣고 전체·1/4·1/12로 확인하세요. 화면의 축소와 기준선은 PNG에 포함되지 않지만, 비교 조건은 선택한 상태로 저장됩니다. **[비교 그림과 수식, 참고 논문 보기 →](RESEARCH.md)**
+
+```sh
+cargo run --release --locked -p percepta-cli -- --experiment wall --offset 0.5 -o wall.png
+cargo run --release --locked -p percepta-cli -- --experiment hole --softness 1.14 -o hole.png
+cargo run --release --locked -p percepta-cli -- --experiment hybrid --save-project hybrid.json -o hybrid.png
+```
 
 모든 그림은 이 저장소에서 직접 구성한 것입니다. 원 논문의 그림, PDF 및 제3자 사진은 배포하지 않습니다.
